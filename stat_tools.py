@@ -1,22 +1,11 @@
 import numpy as np
 
-
 def compute_autocorrelation(centered_values, t, variance=None):
     if t == 0:
         return 1
     if variance is None:
         variance = np.mean(centered_values**2)
     return np.mean(centered_values[:-t] * centered_values[t:]) / variance
-
-
-def compute_tau_int(values, window=500):
-    centered = values - np.mean(values)
-    variance = np.mean(centered**2)
-    tau = 0.5
-    for t in range(1, window):
-        tau += compute_autocorrelation(centered, t, variance)
-    return tau
-
 
 def compute_integration_time(samples):
     centered = samples - np.mean(samples)
