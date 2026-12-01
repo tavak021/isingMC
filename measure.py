@@ -19,6 +19,8 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
     energy_squared = np.zeros(T_points)
     energy_squared_err = np.zeros(T_points)
 
+    correlation_lengths = np.zeros(T_points)
+
     for i in range(T_points):
         lattice.T = T[i]
         print("Measuring T =", T[i])
@@ -29,12 +31,14 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
 
         m_samples = []
         energy_samples = []
+        correlations = []
 
         for _ in range(sample_count):
             lattice.update()
 
             m_samples.append(lattice.average_magnetization())
             energy_samples.append(lattice.average_site_energy())
+            correlations.append([lattice.correlation_function(r) for r in range(lattice.width // 2 + 1)])
 
         # compute <|m|> and error
         m_abs_samples = np.abs(m_samples)
@@ -75,6 +79,21 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
         except RuntimeError as e:
             print(e, 'T = ', T[i])
 
+        # compute correlation length
+        correlations = np.array(correlations)
+        correlations_averaged = np.mean(correlations, axis=0)
+
+        # after the first negative the rest of the data is definetly garbage
+        bad_i = np.argmax(correlations_averaged <= 0)
+        correlations_averaged = correlations_averaged[0:bad_i]
+
+        correlations_err = np.zeros(bad_i)
+        for j in range(bad_i):
+            try:
+                correlations_err[j] = compute_error(correlations[:, j])
+            except RuntimeError as e:
+                if j != 0: print(e, 'T = ', T[i]) 
+
     return {
         'm_abs': m_abs,
         'm_abs_err': m_abs_err,
@@ -87,4 +106,12 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
         'energy_err': energy_err,
         'energy2': energy_squared,
         'energy2_err': energy_squared_err,
+
+        'correlations': correlations_averaged,
+        'correlations_err': correlations_err
     }
+
+def find_intersection_T(curve1, curve2, T):
+    i = np.where(np.diff(np.sign(curve1-curve2)) != 0)[0][0]
+
+    return T[i] + (T[i+1]-T[i])*(curve2[i]-curve1[i])/((curve1[i+1]-curve1[i])-(curve2[i+1]-curve2[i]))
