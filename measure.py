@@ -19,7 +19,8 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
     energy_squared = np.zeros(T_points)
     energy_squared_err = np.zeros(T_points)
 
-    correlation_lengths = np.zeros(T_points)
+    corr_len = np.zeros(T_points)
+    corr_len_err = np.zeros(T_points)
 
     for i in range(T_points):
         lattice.T = T[i]
@@ -80,19 +81,40 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
             print(e, 'T = ', T[i])
 
         # compute correlation length
-        correlations = np.array(correlations)
-        correlations_averaged = np.mean(correlations, axis=0)
+        chi_samples = np.array(correlations-m_abs[i]**2)
+        chi = np.mean(chi_samples, axis=0)
 
-        # after the first negative the rest of the data is definetly garbage
-        bad_i = np.argmax(correlations_averaged <= 0)
-        correlations_averaged = correlations_averaged[0:bad_i]
+        # if a point is negative, anything after is garbage
+        bad = chi <= 0
+        bad_i = np.argmax(bad) if np.any(bad) else len(chi)
 
-        correlations_err = np.zeros(bad_i)
-        for j in range(bad_i):
+        # fitting < 3 points is useless
+        if bad_i - 1 < 3:
+            corr_len[i] = corr_len_err[i] = np.nan
+            continue
+
+        chi = chi[1:bad_i]
+
+        chi_err = np.zeros(bad_i-1)
+        for j in range(bad_i-1):
             try:
-                correlations_err[j] = compute_error(correlations[:, j])
+                chi_err[j] = compute_error(chi_samples[:, j+1])
             except RuntimeError as e:
-                if j != 0: print(e, 'T = ', T[i]) 
+                print(e, 'T = ', T[i]) 
+
+        X = range(1, len(chi)+1)
+        Y = np.log(np.sqrt(X)*chi)
+        Y_err = chi_err/chi
+
+        # if compute error fails disregard the point
+        if np.any(chi_err == 0):
+            corr_len[i] = corr_len_err[i] = np.nan
+            continue
+
+        fit, cov = np.polyfit(X, Y, deg=1, w=1/Y_err, cov='unscaled')
+
+        corr_len[i] = -1/fit[0]
+        corr_len_err[i] = np.sqrt(cov[0, 0])/fit[0]**2
 
     return {
         'm_abs': m_abs,
@@ -107,8 +129,8 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
         'energy2': energy_squared,
         'energy2_err': energy_squared_err,
 
-        'correlations': correlations_averaged,
-        'correlations_err': correlations_err
+        'corr_len': corr_len,
+        'corr_len_err': corr_len_err
     }
 
 def find_intersection_T(curve1, curve2, T):
