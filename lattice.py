@@ -22,12 +22,12 @@ class Lattice:
         return np.ones(shape=(self.width,)*self.dimension, dtype=np.int8)
 
     def generate_masks(self):
-            mask = np.zeros(shape=self.points.shape, dtype=np.bool)
-            for coords in np.ndindex(self.points.shape):
-                    if np.sum(coords) % 2 == 0:
-                        mask[coords] = True
-    
-            return (mask, ~mask)
+        mask = np.zeros(shape=self.points.shape, dtype=np.bool)
+        for coords in np.ndindex(self.points.shape):
+                if np.sum(coords) % 2 == 0:
+                    mask[coords] = True
+
+        return (mask, ~mask)
 
     def get_wrapped_coords(self, coords):
         return tuple(coord % self.width for coord in coords)
@@ -51,8 +51,8 @@ class Lattice:
 
         return np.mean(site_energies)
 
-    def average_magnetization_abs(self):
-        return np.abs(np.mean(self.points))
+    def average_magnetization(self):
+        return np.mean(self.points)
 
     def update(self):
         compare_array = self.rng.random(self.points.shape, dtype=np.float32)
