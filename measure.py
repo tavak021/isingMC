@@ -6,7 +6,7 @@ def fit_correlation_length(chi, r, weights):
     
     return -1/fit[0]
 
-def measure_lattice(lattice, T, sample_count, thermalization_count, compute_correlation=False):
+def measure_lattice(lattice, T, sample_count, thermalization_count, binder_only=False):
     T_points = len(T)
 
     m_abs = np.zeros(T_points)
@@ -51,7 +51,7 @@ def measure_lattice(lattice, T, sample_count, thermalization_count, compute_corr
                 m_samples.append(lattice.average_magnetization())
                 energy_samples.append(lattice.average_site_energy())
 
-                if compute_correlation:
+                if not binder_only:
                     correlations.append([lattice.correlation_function(r) for r in range(lattice.width // 2 + 1)])
                     
             # compute <|m|> and error
@@ -96,41 +96,28 @@ def measure_lattice(lattice, T, sample_count, thermalization_count, compute_corr
             n_blocks, more_samples = compute_block_count(energy_samples, energy_squared_samples, m_samples, m_squared_samples)
 
         # compute correlation length
-        if compute_correlation:
-            chi_samples = np.array(correlations-m_abs[i]**2)
-            chi = np.mean(chi_samples, axis=0)
-
-            # if a point is negative, anything after is garbage
-            bad = chi <= 0
-            bad_i = np.argmax(bad) if np.any(bad) else len(chi)
-
-            # fitting < 3 points is useless
-            if bad_i - 1 < 3:
-                corr_len[i] = corr_len_err[i] = np.nan
-                continue
-
-            chi = chi[1:bad_i]
-
-            chi_err = np.zeros(bad_i-1)
-            for j in range(bad_i-1):
-                try:
-                    chi_err[j] = compute_error(chi_samples[:, j+1])
-                except RuntimeError as e:
-                    print(e, 'T = ', T[i]) 
-
-            # if compute error fails disregard the point
-            if np.any(chi_err == 0):
-                corr_len[i] = corr_len_err[i] = np.nan
-                continue
-
-            r = range(1, len(chi)+1)
-            Y = np.log(np.sqrt(r)*chi)
-            weights = chi_err/chi
-
-            corr_len[i], corr_len_err[i] = jackknife(
-                lambda c, m: fit_correlation_length(np.mean(c, axis=0) - np.mean(np.abs(m))**2, r, weights),
+        if not binder_only:
+            chi, chi_err = jackknife(
+                lambda corr, m: np.mean(corr, axis=0) - np.mean(np.abs(m))**2,
                 correlations, m_samples, n_blocks=n_blocks
             )
+
+            # if a point is within 3 sigma of zero, everything after is garbage
+            bad = chi <= 3*chi_err
+            bad_i = np.argmax(bad) if np.any(bad) else len(chi)
+
+            if bad_i - 1 < 3 or np.any(chi_err[1:bad_i] == 0):
+                corr_len[i] = corr_len_err[i] = np.nan
+                continue
+
+            r = np.arange(1, bad_i)
+            weights = chi[r]/chi_err[r]
+
+            corr_len[i], corr_len_err[i] = jackknife(
+                lambda corr, m: fit_correlation_length(np.mean(corr, axis=0) - np.mean(np.abs(m))**2, r, weights),
+                correlations, m_samples, n_blocks=n_blocks
+            )
+
 
     results = {
         'm_abs': m_abs,
@@ -146,7 +133,7 @@ def measure_lattice(lattice, T, sample_count, thermalization_count, compute_corr
         'energy2_err': energy_squared_err
     }
 
-    if compute_correlation:
+    if not binder_only:
         results['corr_len'] = corr_len
         results['corr_len_err'] = corr_len_err
 
