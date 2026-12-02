@@ -1,12 +1,17 @@
 import numpy as np
 
 
+# p(t) = (<A_i A_(i+t)> - <A>^2)/(<A^2>-<A>^2)
+# takes already centered values to kill the <A>
 def compute_autocorrelation(centered_values, t, variance=None):
-    if t == 0:
-        return 1
+    if t == 0: return 1
     if variance is None:
         variance = np.mean(centered_values**2)
-    return np.mean(centered_values[:-t] * centered_values[t:]) / variance
+
+    shifted_product = centered_values * np.roll(centered_values, -t)
+    time_correlation = np.mean(shifted_product[:-t])
+
+    return time_correlation/variance
 
 
 def compute_tau_int(values, window=500):
