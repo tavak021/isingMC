@@ -65,11 +65,11 @@ def jackknife(f, *series, n_blocks=20):
 # figure out how many blocks to use with the jackknife
 # the idea is if a quantity depends on multiple simple quantities (<m^2>-<m>^2 for example), 
 # the block size should be much larger than the longest integrated autocorrelation time
-def compute_block_count(*samples, min_blocks=10, max_blocks=50, multiple_tau=10):
+def compute_block_count(*samples, min_blocks=10, max_blocks=50, multiple_tau=20):
     tau = 0.5
     for sample in samples:
         try:
-            tau = max(tau, compute_integration_time(np.asarray(sample)))
+            tau = max(tau, tau_int_auto(np.asarray(sample)))
         except RuntimeError:
             pass
 
