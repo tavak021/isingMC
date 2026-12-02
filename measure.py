@@ -2,8 +2,8 @@ from stat_tools import compute_error, compute_block_count, jackknife
 import numpy as np
 
 
-def fit_correlation_length(chi, r, weights):
-    fit = np.polyfit(r, np.log(np.sqrt(r)*chi[r]), deg=1, w=weights)
+def fit_correlation_length(chi, r, weights, dim):
+    fit = np.polyfit(r, np.log(np.pow(r, (dim-1)/2)*chi[r]), deg=1, w=weights)
     
     return -1/fit[0]
 
@@ -118,14 +118,14 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
 
         # compute susceptibility
         susceptibility[i], susceptibility_err[i] = jackknife(
-            lambda m2, m: N*(np.mean(m2) - np.mean(m)**2)/T[i],
-            m_squared_samples, m_samples, n_blocks=n_blocks
+            lambda m2, m_abs: N*(np.mean(m2) - np.mean(m_abs)**2)/T[i],
+            m_squared_samples, m_abs_samples, n_blocks=n_blocks
         )
 
         # compute correlation length
         chi, chi_err = jackknife(
-            lambda corr, m: np.mean(corr, axis=0) - np.mean(np.abs(m))**2,
-            correlations, m_samples, n_blocks=n_blocks
+            lambda corr, m_abs: np.mean(corr, axis=0) - np.mean(m_abs)**2,
+            correlations, m_abs_samples, n_blocks=n_blocks
         )
 
         # if a point is within 3 sigma of zero, everything after is garbage
@@ -140,7 +140,7 @@ def measure_lattice(lattice, T, sample_count, thermalization_count):
         weights = chi[r]/chi_err[r]
 
         corr_len[i], corr_len_err[i] = jackknife(
-            lambda corr, m: fit_correlation_length(np.mean(corr, axis=0) - np.mean(np.abs(m))**2, r, weights),
+            lambda corr, m: fit_correlation_length(np.mean(corr, axis=0) - np.mean(np.abs(m))**2, r, weights, lattice.dimension),
             correlations, m_samples, n_blocks=n_blocks
         )
 
