@@ -8,6 +8,7 @@ def fit_correlation_length(chi, r, weights):
 
 def measure_lattice(lattice, T, sample_count, thermalization_count, binder_only=False):
     T_points = len(T)
+    N = lattice.width ** lattice.dimension
 
     m_abs = np.zeros(T_points)
     m_abs_err = np.zeros(T_points)
@@ -24,8 +25,19 @@ def measure_lattice(lattice, T, sample_count, thermalization_count, binder_only=
     energy_squared = np.zeros(T_points)
     energy_squared_err = np.zeros(T_points)
 
-    corr_len = np.zeros(T_points)
-    corr_len_err = np.zeros(T_points)
+    if not binder_only:
+        corr_len = np.zeros(T_points)
+        corr_len_err = np.zeros(T_points)
+
+        heat_cap = np.zeros(T_points)
+        heat_cap_err = np.zeros(T_points)
+
+        susceptibility = np.zeros(T_points)
+        susceptibility_err = np.zeros(T_points)
+
+    else:
+        binder = np.zeros(T_points)
+        binder_err = np.zeros(T_points)
 
     for i in range(T_points):
         lattice.T = T[i]
@@ -95,8 +107,20 @@ def measure_lattice(lattice, T, sample_count, thermalization_count, binder_only=
 
             n_blocks, more_samples = compute_block_count(energy_samples, energy_squared_samples, m_samples, m_squared_samples)
 
-        # compute correlation length
         if not binder_only:
+            # compute heat capacity
+            heat_cap[i], heat_cap_err[i] = jackknife(
+                lambda energy2, energy: N*(np.mean(energy2) - np.mean(energy)**2)/T[i]**2,
+                energy_squared_samples, energy_samples, n_blocks=n_blocks
+            )
+
+            # compute susceptibility
+            susceptibility[i], susceptibility_err[i] = jackknife(
+                lambda m2, m: N*(np.mean(m2) - np.mean(m)**2)/T[i],
+                m_squared_samples, m_samples, n_blocks=n_blocks
+            )
+
+            # compute correlation length
             chi, chi_err = jackknife(
                 lambda corr, m: np.mean(corr, axis=0) - np.mean(np.abs(m))**2,
                 correlations, m_samples, n_blocks=n_blocks
@@ -117,6 +141,11 @@ def measure_lattice(lattice, T, sample_count, thermalization_count, binder_only=
                 lambda corr, m: fit_correlation_length(np.mean(corr, axis=0) - np.mean(np.abs(m))**2, r, weights),
                 correlations, m_samples, n_blocks=n_blocks
             )
+        else:
+            binder[i], binder_err[i] = jackknife(
+                lambda m4, m2: 1 - np.mean(m4)/(3*np.mean(m2)**2),
+                m_4th_samples, m_squared_samples, n_blocks=n_blocks
+            )
 
 
     results = {
@@ -136,6 +165,15 @@ def measure_lattice(lattice, T, sample_count, thermalization_count, binder_only=
     if not binder_only:
         results['corr_len'] = corr_len
         results['corr_len_err'] = corr_len_err
+
+        results['heat_cap'] = heat_cap
+        results['heat_cap_err'] = heat_cap_err
+
+        results['susceptibility'] = susceptibility
+        results['susceptibility_err'] = susceptibility_err
+    else:
+        results['binder'] = binder
+        results['binder_err'] = binder_err
 
     return results
 

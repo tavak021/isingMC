@@ -59,7 +59,7 @@ class Lattice:
         for axis in range(self.dimension):
             correlations += self.points * np.roll(self.points, r, axis=axis)
 
-        return np.mean(correlations/2)
+        return np.mean(correlations/self.dimension)
 
     def update(self):
         compare_array = self.rng.random(self.points.shape, dtype=np.float32)
