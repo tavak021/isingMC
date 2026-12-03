@@ -1,30 +1,8 @@
 import numpy as np
 
 
-def compute_autocorrelation(centered_values, t, variance=None):
-    if t == 0:
-        return 1
-    if variance is None:
-        variance = np.mean(centered_values**2)
-    return np.mean(centered_values[:-t] * centered_values[t:]) / variance
-
-
-def compute_integration_time(samples):
-    centered = samples - np.mean(samples)
-    variance = np.mean(centered**2)
-    if variance == 0:
-        raise RuntimeError("Series is constant")
-
-    tau = 0.5
-    for t in range(1, len(samples) // 2):
-        tau += compute_autocorrelation(centered, t, variance)
-        if t > 8 * tau:
-            return tau
-    raise RuntimeError("Not enough samples to compute integration time")
-
-
 def compute_error(samples):
-    tau = tau_int_auto(samples) # originally used compute_integration_time
+    tau = tau_int_auto(samples)
     effective_samples = len(samples) / (2 * tau)
     return np.std(samples) / np.sqrt(effective_samples)
 
@@ -68,10 +46,7 @@ def jackknife(f, *series, n_blocks=20):
 def compute_block_count(*samples, min_blocks=10, max_blocks=50, multiple_tau=20):
     tau = 0.5
     for sample in samples:
-        try:
-            tau = max(tau, tau_int_auto(np.asarray(sample)))
-        except RuntimeError:
-            pass
+        tau = max(tau, tau_int_auto(np.asarray(sample)))
 
     n_blocks = int(len(samples[0]) // (multiple_tau * tau))
     more_samples = n_blocks < min_blocks
