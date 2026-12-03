@@ -1,7 +1,5 @@
 import numpy as np
 
-# p(t) = (<A_i A_(i+t)> - <A>^2)/(<A^2>-<A>^2)
-# takes already centered values to kill the <A>
 def compute_autocorrelation(centered_values, t, variance):
     if t == 0: return 1
 
@@ -52,8 +50,6 @@ def jackknife(f, *series, n_blocks=20):
 
 
 # figure out how many blocks to use with the jackknife
-# the idea is if a quantity depends on multiple simple quantities (<m^2>-<m>^2 for example),
-# the block size should be much larger than the longest integrated autocorrelation time
 def compute_block_count(*samples, min_blocks=10, max_blocks=50, multiple_tau=20):
     tau = 0.5
     for sample in samples:
