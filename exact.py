@@ -13,8 +13,6 @@ def _bond_sums(states, L, d):
 
 def density_of_states(L, d, chunk=1 << 20):
     N = L**d
-    if N > 30:
-        raise ValueError(f"2^{N} configurations is too many to enumerate")
 
     nbonds = d * N
     g = np.zeros(2 * nbonds + 1, dtype=np.int64)
